@@ -1,0 +1,79 @@
+name: Build unsigned iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (no code signing)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project PhigrosPEZPlayer.xcodeproj \
+            -scheme PhigrosPEZPlayer \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: Package unsigned .ipa
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/PhigrosPEZPlayer.app"
+          test -d "$APP"
+          find "$APP" -maxdepth 2 -type f | head -30
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          # .ipa 本质是 zip；不签名，交给 Sideloadly 用用户自己的 Apple ID 重签
+          zip -qry PhigrosPEZPlayer-unsigned.ipa Payload
+          ls -lh PhigrosPEZPlayer-unsigned.ipa
+
+      - name: Publish ipa to dist branch
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dist
+          cp out/PhigrosPEZPlayer-unsigned.ipa /tmp/dist/
+          cd /tmp/dist
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b dist
+          git add PhigrosPEZPlayer-unsigned.ipa
+          git commit -q -m "build: unsigned ipa $(date -u +%Y%m%d-%H%M%S)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" dist:dist
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhigrosPEZPlayer-unsigned-ipa
+          path: out/PhigrosPEZPlayer-unsigned.ipa
+          retention-days: 14
