@@ -33,7 +33,6 @@ struct TVButton<Content: View>: View {
                 .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
-        .focusable(true)
     }
 }
 
@@ -58,7 +57,6 @@ private struct SongRow: View {
                     .foregroundColor(isCurrent ? .black : .primary)
                     .lineLimit(1)
                 Spacer(minLength: 24)
-                    .focusable(false)
                 Text(song.groupLabel)
                     .font(.caption)
                     .foregroundColor(isCurrent ? .black.opacity(0.7) : .secondary)
@@ -95,7 +93,6 @@ struct ContentView: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
-            .focusable(false)
 
             if store.showingNowPlaying {
                 NowPlayingView()
@@ -135,10 +132,8 @@ struct ContentView: View {
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
-            .focusable(false)
 
             Spacer(minLength: 40)
-                .focusable(false)
 
             TVButton { store.refreshCatalog() } label: {
                 Label("刷新曲库", systemImage: "arrow.clockwise")
@@ -162,7 +157,6 @@ struct ContentView: View {
                 categoryButton(g)
             }
             Spacer(minLength: 0)
-                .focusable(false)
         }
     }
 

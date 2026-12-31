@@ -102,6 +102,7 @@ final class PlayerStore: ObservableObject {
         guard player == nil else { return }
         let p = AVPlayer()
         p.volume = safeVolume
+        p.automaticallyWaitsToMinimizeStalling = false
         player = p
         timeObserver = p.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
@@ -131,7 +132,9 @@ final class PlayerStore: ObservableObject {
             return
         }
         let item = AVPlayerItem(url: url)
-        statusObservation = item.observe(\.status, options: [.new]) { [weak self] observed, _ in
+        // 先替换 currentItem，再用 [.initial, .new] 观察，避免漏掉已经 readyToPlay 的状态
+        player?.replaceCurrentItem(with: item)
+        statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] observed, _ in
             Task { @MainActor in
                 guard let self = self, observed === self.player?.currentItem else { return }
                 switch observed.status {
@@ -149,7 +152,6 @@ final class PlayerStore: ObservableObject {
                 }
             }
         }
-        player?.replaceCurrentItem(with: item)
         currentTime = 0
         duration = 0
         isPlaying = true

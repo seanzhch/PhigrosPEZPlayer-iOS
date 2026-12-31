@@ -131,7 +131,6 @@ struct NowPlayingView: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
-            .focusable(false)
 
             VStack(spacing: 36) {
                 HStack(spacing: 36) {
@@ -149,9 +148,7 @@ struct NowPlayingView: View {
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                     }
-                    .focusable(false)
                     Spacer(minLength: 24)
-                        .focusable(false)
                     HStack(spacing: 10) {
                         Circle()
                             .fill(store.isConnected ? Color.green : Color.orange)
@@ -160,7 +157,6 @@ struct NowPlayingView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
-                    .focusable(false)
                 }
 
                 HStack(alignment: .center, spacing: 72) {
@@ -270,7 +266,6 @@ struct NowPlayingView: View {
                 }
 
                 Spacer(minLength: 0)
-                    .focusable(false)
                 Text("遥控器播放/暂停键可控制播放 · 音量建议先从低档开始")
                     .font(.caption2)
                     .foregroundColor(.secondary)

@@ -5,6 +5,28 @@ struct Song: Codable, Identifiable, Hashable {
     let f: String
     let s: String
 
+    // 同时兼容内置曲库短字段 (t/f/s) 与服务端长字段 (title/file/source)
+    enum CodingKeys: String, CodingKey {
+        case t, f, s
+        case title, file, source
+    }
+
+    init(t: String, f: String, s: String) {
+        self.t = t
+        self.f = f
+        self.s = s
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.t = try c.decodeIfPresent(String.self, forKey: .t)
+            ?? (try c.decodeIfPresent(String.self, forKey: .title) ?? "")
+        self.f = try c.decodeIfPresent(String.self, forKey: .f)
+            ?? (try c.decodeIfPresent(String.self, forKey: .file) ?? "")
+        self.s = try c.decodeIfPresent(String.self, forKey: .s)
+            ?? (try c.decodeIfPresent(String.self, forKey: .source) ?? "")
+    }
+
     var id: String { f }
     var title: String { t }
     var source: String { s }
