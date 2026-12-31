@@ -20,11 +20,10 @@ struct TVButton<Content: View>: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)
-                        .stroke(focused ? Color.white.opacity(0.85) : Color.white.opacity(0.10),
+                        .stroke(focused ? Color.white.opacity(0.95) : Color.white.opacity(0.12),
                                 lineWidth: focused ? 3 : 1)
                 )
-                .scaleEffect(focused ? 1.04 : 1.0)
-                .animation(.easeOut(duration: 0.15), value: focused)
+                .shadow(color: focused ? Color.white.opacity(0.16) : .clear, radius: focused ? 10 : 0)
         }
         .buttonStyle(.plain)
     }
@@ -58,13 +57,18 @@ struct ContentView: View {
             )
             .ignoresSafeArea()
 
-            HStack(alignment: .top, spacing: 32) {
-                nowPlaying
-                    .frame(width: 620)
-                library
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if store.showingNowPlaying {
+                NowPlayingView()
+                    .environmentObject(store)
+            } else {
+                HStack(alignment: .top, spacing: 44) {
+                    nowPlaying
+                        .frame(width: 620)
+                    library
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(40)
             }
-            .padding(40)
         }
         .sheet(isPresented: $store.showingSettings) { settings }
     }
@@ -73,7 +77,7 @@ struct ContentView: View {
         let song = store.currentSong
         let colors = accent(for: song?.title ?? "ZCH")
         return VStack(alignment: .leading, spacing: 22) {
-            HStack(spacing: 10) {
+            HStack(spacing: 18) {
                 Circle()
                     .fill(store.isConnected ? Color.green : Color.orange)
                     .frame(width: 12, height: 12)
@@ -81,6 +85,13 @@ struct ContentView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
+                Spacer(minLength: 0)
+                TVButton { store.showingNowPlaying = true } label: {
+                    Label("播放界面", systemImage: "music.quarternote.3")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(height: 44)
+                }
             }
 
             ZStack(alignment: .bottomLeading) {
@@ -130,9 +141,9 @@ struct ContentView: View {
                 .foregroundColor(.secondary)
             }
 
-            HStack(spacing: 14) {
+            HStack(spacing: 28) {
                 TVButton { store.skip(-15) } label: {
-                    Image(systemName: "backward.15").font(.title2).frame(width: 64, height: 60)
+                    Image(systemName: "gobackward.15").font(.title2).frame(width: 64, height: 60)
                 }
                 TVButton { store.previous() } label: {
                     Image(systemName: "backward.fill").font(.title2).frame(width: 64, height: 60)
@@ -146,11 +157,11 @@ struct ContentView: View {
                     Image(systemName: "forward.fill").font(.title2).frame(width: 64, height: 60)
                 }
                 TVButton { store.skip(15) } label: {
-                    Image(systemName: "forward.15").font(.title2).frame(width: 64, height: 60)
+                    Image(systemName: "goforward.15").font(.title2).frame(width: 64, height: 60)
                 }
             }
 
-            HStack(spacing: 14) {
+            HStack(spacing: 24) {
                 TVButton { store.shuffle.toggle() } label: {
                     Label("随机", systemImage: "shuffle")
                         .font(.caption).foregroundColor(store.shuffle ? colors.0 : .secondary)
@@ -181,8 +192,8 @@ struct ContentView: View {
     }
 
     private var library: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("ZCH MUSIC")
                         .font(.system(size: 40, weight: .heavy))
@@ -200,8 +211,9 @@ struct ContentView: View {
                         .font(.caption).padding(.horizontal, 16).frame(height: 48)
                 }
             }
+            .padding(.horizontal, 4)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 18) {
                 ForEach(Song.Group.allCases) { g in
                     TVButton { store.filter = g } label: {
                         Text(g.rawValue)
@@ -217,7 +229,7 @@ struct ContentView: View {
             }
 
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 14) {
                     ForEach(Array(store.filteredSongs.enumerated()), id: \.element.id) { idx, song in
                         let isCurrent = song.id == store.currentSong?.id
                         TVButton { store.play(index: store.songs.firstIndex(where: { $0.id == song.id }) ?? 0) } label: {
@@ -274,7 +286,7 @@ struct ContentView: View {
                 Text("修改后点「重新连接」，也可以在电脑 IP 变化时更新此地址。")
                     .font(.caption2).foregroundColor(.secondary)
             }
-            HStack(spacing: 16) {
+            HStack(spacing: 28) {
                 TVButton {
                     store.refreshCatalog()
                     store.showingSettings = false
