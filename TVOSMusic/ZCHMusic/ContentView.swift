@@ -261,8 +261,16 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("服务地址").font(.caption).foregroundColor(.secondary)
                 TextField("http://192.168.50.63:8765", text: $store.baseURL)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
                     .font(.body)
+                    .padding(.horizontal, 16)
+                    .frame(height: 52)
+                    .background(Color.white.opacity(0.10))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color.white.opacity(0.25), lineWidth: 1)
+                    )
                 Text("修改后点「重新连接」，也可以在电脑 IP 变化时更新此地址。")
                     .font(.caption2).foregroundColor(.secondary)
             }
