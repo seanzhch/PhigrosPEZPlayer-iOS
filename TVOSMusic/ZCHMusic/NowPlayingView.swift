@@ -131,15 +131,11 @@ struct NowPlayingView: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
 
             VStack(spacing: 36) {
                 HStack(spacing: 36) {
-                    TVButton { store.showingNowPlaying = false } label: {
-                        Label("返回曲库", systemImage: "chevron.left")
-                            .font(.body.weight(.semibold))
-                            .padding(.horizontal, 26)
-                            .frame(height: 64)
-                    }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("正在播放")
                             .font(.title3.weight(.bold))
@@ -158,6 +154,8 @@ struct NowPlayingView: View {
                             .foregroundColor(.secondary)
                     }
                 }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
 
                 HStack(alignment: .center, spacing: 72) {
                     ZStack {
@@ -180,6 +178,8 @@ struct NowPlayingView: View {
                         .shadow(radius: 6)
                     }
                     .frame(width: 540, height: 540)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 32) {
                         if let s = song {
@@ -217,6 +217,8 @@ struct NowPlayingView: View {
                             }
                             .foregroundColor(.secondary)
                         }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
 
                         HStack(spacing: 36) {
                             TVButton { store.skip(-15) } label: {
@@ -266,12 +268,15 @@ struct NowPlayingView: View {
                 }
 
                 Spacer(minLength: 0)
-                Text("遥控器播放/暂停键可控制播放 · 音量建议先从低档开始")
+                Text("遥控器返回键回到曲库 · 播放/暂停键可控制播放 · 音量建议先从低档开始")
                     .font(.caption2)
                     .foregroundColor(.secondary)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             .padding(52)
         }
+        .onExitCommand { store.showingNowPlaying = false }
         .onAppear { spin.isPlaying = store.isPlaying }
         .onReceive(store.$isPlaying) { playing in spin.isPlaying = playing }
         .onDisappear { spin.isPlaying = false }

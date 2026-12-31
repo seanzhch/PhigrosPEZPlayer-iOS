@@ -93,6 +93,8 @@ struct ContentView: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
 
             if store.showingNowPlaying {
                 NowPlayingView()
@@ -128,7 +130,7 @@ struct ContentView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
-                Text("\(store.songs.count) 首歌曲 · 上下移动选歌，点按直接进入播放界面")
+                Text("\(store.songs.count) 首歌曲 · 点按直接进入播放界面，遥控器返回键回到曲库")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
@@ -221,7 +223,7 @@ struct ContentView: View {
                         RoundedRectangle(cornerRadius: 14)
                             .stroke(Color.white.opacity(0.30), lineWidth: 1)
                     )
-                Text("修改后点「重新连接」，也可以在电脑 IP 变化时更新此地址。")
+                Text("修改后点「重新连接」，也可以在电脑 IP 变化时更新此地址；按遥控器返回键关闭设置。")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -234,11 +236,6 @@ struct ContentView: View {
                         .font(.body.weight(.semibold))
                         .padding(.horizontal, 36).frame(height: 66)
                 }
-                TVButton { store.showingSettings = false } label: {
-                    Text("返回")
-                        .font(.body.weight(.semibold))
-                        .padding(.horizontal, 36).frame(height: 66)
-                }
             }
             Spacer()
         }
@@ -246,5 +243,6 @@ struct ContentView: View {
         .frame(width: 980, height: 600)
         .background(Color(red: 0.08, green: 0.10, blue: 0.16))
         .clipShape(RoundedRectangle(cornerRadius: 28))
+        .onExitCommand { store.showingSettings = false }
     }
 }
