@@ -273,7 +273,7 @@ struct NowPlayingView: View {
             .padding(44)
         }
         .onAppear { spin.isPlaying = store.isPlaying }
-        .onChange(of: store.isPlaying) { _, playing in spin.isPlaying = playing }
+        .onReceive(store.$isPlaying) { playing in spin.isPlaying = playing }
         .onDisappear { spin.isPlaying = false }
     }
 }
