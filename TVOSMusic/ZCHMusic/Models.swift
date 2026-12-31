@@ -1,6 +1,6 @@
 import Foundation
 
-struct Song: Codable, Identifiable, Hashable {
+struct Song: Decodable, Identifiable, Hashable {
     let t: String
     let f: String
     let s: String
