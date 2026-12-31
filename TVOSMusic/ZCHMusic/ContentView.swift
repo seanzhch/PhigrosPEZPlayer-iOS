@@ -37,6 +37,53 @@ struct TVButton<Content: View>: View {
     }
 }
 
+/// 独立歌曲行，避免编译器对大视图树类型检查超时
+private struct SongRow: View {
+    let index: Int
+    let song: Song
+    let isCurrent: Bool
+    let isPlaying: Bool
+    let onSelect: () -> Void
+
+    var body: some View {
+        let fill: Color = isCurrent ? Color.cyan.opacity(0.88) : Color.white.opacity(0.06)
+        TVButton(baseFill: fill, action: onSelect) {
+            HStack(spacing: 22) {
+                Text(String(format: "%03d", index))
+                    .font(.title3.monospacedDigit())
+                    .foregroundColor(isCurrent ? .black.opacity(0.8) : .secondary)
+                    .frame(width: 62)
+                Text(song.title)
+                    .font(.title3.weight(isCurrent ? .bold : .regular))
+                    .foregroundColor(isCurrent ? .black : .primary)
+                    .lineLimit(1)
+                Spacer(minLength: 24)
+                    .focusable(false)
+                Text(song.groupLabel)
+                    .font(.caption)
+                    .foregroundColor(isCurrent ? .black.opacity(0.7) : .secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(isCurrent ? Color.black.opacity(0.10) : Color.white.opacity(0.08))
+                    .clipShape(Capsule())
+                if isCurrent && isPlaying {
+                    Image(systemName: "waveform")
+                        .font(.title3)
+                        .foregroundColor(.black)
+                        .frame(width: 30)
+                } else {
+                    Image(systemName: "play.circle")
+                        .font(.title3)
+                        .foregroundColor(.secondary)
+                        .frame(width: 30)
+                }
+            }
+            .padding(.horizontal, 26)
+            .frame(height: 92)
+        }
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var store: PlayerStore
 
@@ -62,118 +109,102 @@ struct ContentView: View {
 
     private var library: some View {
         VStack(alignment: .leading, spacing: 34) {
-            // 顶部栏：标题 + 状态 + 刷新/设置
-            HStack(spacing: 32) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 16) {
-                        Circle()
-                            .fill(store.isConnected ? Color.green : Color.orange)
-                            .frame(width: 14, height: 14)
-                        Text("ZCH MUSIC")
-                            .font(.system(size: 44, weight: .heavy))
-                    }
-                    Text(store.message)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                    Text("\(store.songs.count) 首歌曲 · 上下移动选歌，点按直接进入播放界面")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-                .focusable(false)
-
-                Spacer(minLength: 40)
-                    .focusable(false)
-
-                TVButton { store.refreshCatalog() } label: {
-                    Label("刷新曲库", systemImage: "arrow.clockwise")
-                        .font(.body.weight(.semibold))
-                        .padding(.horizontal, 28)
-                        .frame(height: 64)
-                }
-
-                TVButton { store.showingSettings = true } label: {
-                    Label("设置", systemImage: "gear")
-                        .font(.body.weight(.semibold))
-                        .padding(.horizontal, 28)
-                        .frame(height: 64)
-                }
-            }
-
-            // 分类筛选：按钮间距充分拉开
-            HStack(spacing: 26) {
-                ForEach(Song.Group.allCases) { g in
-                    TVButton(baseFill: store.filter == g ? Color.cyan : Color.white.opacity(0.07)) {
-                        store.filter = g
-                    } label: {
-                        Text(g.rawValue)
-                            .font(.body.weight(.semibold))
-                            .foregroundColor(store.filter == g ? .black : .primary)
-                            .padding(.horizontal, 26)
-                            .frame(height: 58)
-                    }
-                }
-                Spacer(minLength: 0)
-                    .focusable(false)
-            }
-
-            // 歌曲列表：行高 92 + 行距 26，焦点框绝不碰到相邻行
-            ScrollView {
-                LazyVStack(spacing: 26) {
-                    ForEach(Array(store.filteredSongs.enumerated()), id: \.element.id) { idx, song in
-                        let isCurrent = song.id == store.currentSong?.id
-                        TVButton(baseFill: isCurrent ? Color.cyan.opacity(0.88) : Color.white.opacity(0.06)) {
-                            if let realIndex = store.songs.firstIndex(where: { $0.id == song.id }) {
-                                if isCurrent && store.isPlaying {
-                                    // 已在播放这首歌：直接进唱片界面，不打断播放
-                                    store.showingNowPlaying = true
-                                } else {
-                                    store.play(index: realIndex)
-                                    store.showingNowPlaying = true
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 22) {
-                                Text(String(format: "%03d", idx + 1))
-                                    .font(.title3.monospacedDigit())
-                                    .foregroundColor(isCurrent ? .black.opacity(0.8) : .secondary)
-                                    .frame(width: 62)
-                                Text(song.title)
-                                    .font(.title3.weight(isCurrent ? .bold : .regular))
-                                    .foregroundColor(isCurrent ? .black : .primary)
-                                    .lineLimit(1)
-                                Spacer(minLength: 24)
-                                    .focusable(false)
-                                Text(song.groupLabel)
-                                    .font(.caption)
-                                    .foregroundColor(isCurrent ? .black.opacity(0.7) : .secondary)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 6)
-                                    .background(isCurrent ? Color.black.opacity(0.10) : Color.white.opacity(0.08))
-                                    .clipShape(Capsule())
-                                if isCurrent && store.isPlaying {
-                                    Image(systemName: "waveform")
-                                        .font(.title3)
-                                        .foregroundColor(.black)
-                                        .frame(width: 30)
-                                } else {
-                                    Image(systemName: "play.circle")
-                                        .font(.title3)
-                                        .foregroundColor(.secondary)
-                                        .frame(width: 30)
-                                }
-                            }
-                            .padding(.horizontal, 26)
-                            .frame(height: 92)
-                        }
-                    }
-                }
-                .padding(.top, 4)
-                .padding(.bottom, 60)
-            }
+            topBar
+            categoryBar
+            songList
         }
         .padding(.horizontal, 64)
         .padding(.vertical, 44)
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 32) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 16) {
+                    Circle()
+                        .fill(store.isConnected ? Color.green : Color.orange)
+                        .frame(width: 14, height: 14)
+                    Text("ZCH MUSIC")
+                        .font(.system(size: 44, weight: .heavy))
+                }
+                Text(store.message)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                Text("\(store.songs.count) 首歌曲 · 上下移动选歌，点按直接进入播放界面")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+            .focusable(false)
+
+            Spacer(minLength: 40)
+                .focusable(false)
+
+            TVButton { store.refreshCatalog() } label: {
+                Label("刷新曲库", systemImage: "arrow.clockwise")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 28)
+                    .frame(height: 64)
+            }
+
+            TVButton { store.showingSettings = true } label: {
+                Label("设置", systemImage: "gear")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 28)
+                    .frame(height: 64)
+            }
+        }
+    }
+
+    private var categoryBar: some View {
+        HStack(spacing: 26) {
+            ForEach(Song.Group.allCases) { g in
+                categoryButton(g)
+            }
+            Spacer(minLength: 0)
+                .focusable(false)
+        }
+    }
+
+    private func categoryButton(_ g: Song.Group) -> some View {
+        let active = store.filter == g
+        let fill: Color = active ? Color.cyan : Color.white.opacity(0.07)
+        return TVButton(baseFill: fill) { store.filter = g } label: {
+            Text(g.rawValue)
+                .font(.body.weight(.semibold))
+                .foregroundColor(active ? .black : .primary)
+                .padding(.horizontal, 26)
+                .frame(height: 58)
+        }
+    }
+
+    private var songList: some View {
+        ScrollView {
+            LazyVStack(spacing: 26) {
+                ForEach(Array(store.filteredSongs.enumerated()), id: \.element.id) { idx, song in
+                    SongRow(
+                        index: idx + 1,
+                        song: song,
+                        isCurrent: song.id == store.currentSong?.id,
+                        isPlaying: store.isPlaying
+                    ) {
+                        select(song)
+                    }
+                }
+            }
+            .padding(.top, 4)
+            .padding(.bottom, 60)
+        }
+    }
+
+    private func select(_ song: Song) {
+        guard let realIndex = store.songs.firstIndex(where: { $0.id == song.id }) else { return }
+        if song.id == store.currentSong?.id && store.isPlaying {
+            store.showingNowPlaying = true
+        } else {
+            store.play(index: realIndex)
+            store.showingNowPlaying = true
+        }
     }
 
     private var settings: some View {
