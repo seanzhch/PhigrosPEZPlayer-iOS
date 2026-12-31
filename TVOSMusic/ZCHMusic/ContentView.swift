@@ -47,7 +47,7 @@ private struct SongRow: View {
 
     var body: some View {
         let fill: Color = isCurrent ? Color.cyan.opacity(0.88) : Color.white.opacity(0.06)
-        TVButton(baseFill: fill, action: onSelect) {
+        TVButton(action: onSelect, baseFill: fill) {
             HStack(spacing: 22) {
                 Text(String(format: "%03d", index))
                     .font(.title3.monospacedDigit())
@@ -169,7 +169,7 @@ struct ContentView: View {
     private func categoryButton(_ g: Song.Group) -> some View {
         let active = store.filter == g
         let fill: Color = active ? Color.cyan : Color.white.opacity(0.07)
-        return TVButton(baseFill: fill) { store.filter = g } label: {
+        return TVButton(action: { store.filter = g }, baseFill: fill) {
             Text(g.rawValue)
                 .font(.body.weight(.semibold))
                 .foregroundColor(active ? .black : .primary)
