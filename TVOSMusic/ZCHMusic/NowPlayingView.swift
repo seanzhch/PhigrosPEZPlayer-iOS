@@ -1,0 +1,279 @@
+import SwiftUI
+import Foundation
+
+/// 以约 30°/秒（12 秒一圈）驱动唱片旋转；暂停时停在当前角度，恢复后继续。
+final class DiscSpin: ObservableObject {
+    @Published var degrees: Double = 0
+    private var timer: Timer?
+    private var last = Date()
+
+    var isPlaying = false {
+        didSet {
+            if isPlaying { start() } else { stop() }
+        }
+    }
+
+    private func start() {
+        guard timer == nil else { return }
+        last = Date()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.033, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            let now = Date()
+            let dt = min(max(now.timeIntervalSince(self.last), 0), 0.1)
+            self.last = now
+            self.degrees = (self.degrees + dt * 30.0).truncatingRemainder(dividingBy: 360.0)
+        }
+    }
+
+    private func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    deinit { stop() }
+}
+
+struct VinylDisc: View {
+    let title: String
+    let colors: (Color, Color)
+    @ObservedObject var spin: DiscSpin
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(red: 0.03, green: 0.03, blue: 0.04))
+                .shadow(color: .black.opacity(0.7), radius: 32, y: 18)
+
+            ForEach(0..<16, id: \.self) { i in
+                Circle()
+                    .stroke(Color.white.opacity(i % 4 == 0 ? 0.12 : 0.055), lineWidth: 1)
+                    .scaleEffect(0.37 + CGFloat(i) * 0.039)
+            }
+
+            Circle()
+                .fill(
+                    AngularGradient(
+                        gradient: Gradient(colors: [
+                            .white.opacity(0.00),
+                            .white.opacity(0.11),
+                            .white.opacity(0.00),
+                            .white.opacity(0.06),
+                            .white.opacity(0.00)
+                        ]),
+                        center: .center
+                    )
+                )
+                .scaleEffect(0.96)
+
+            Circle()
+                .fill(LinearGradient(colors: [colors.0, colors.1],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .scaleEffect(0.34)
+            Circle()
+                .stroke(Color.white.opacity(0.4), lineWidth: 2)
+                .scaleEffect(0.34)
+
+            Text(title.isEmpty ? "ZCH" : String(title.prefix(2)))
+                .font(.system(size: 34, weight: .heavy))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .shadow(radius: 2)
+
+            Circle()
+                .fill(Color(red: 0.05, green: 0.05, blue: 0.06))
+                .frame(width: 24, height: 24)
+                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+
+            // 一个随盘转动的标记点，让旋转更直观
+            Circle()
+                .fill(Color.white.opacity(0.75))
+                .frame(width: 8, height: 8)
+                .offset(y: -140)
+        }
+        .rotationEffect(.degrees(spin.degrees))
+    }
+}
+
+struct NowPlayingView: View {
+    @EnvironmentObject var store: PlayerStore
+    @StateObject private var spin = DiscSpin()
+
+    private let accents: [(Color, Color)] = [
+        (.cyan, .indigo), (.pink, .purple), (.orange, .red),
+        (.mint, .teal), (.blue, .indigo), (.yellow, .orange)
+    ]
+
+    private func accent(for text: String) -> (Color, Color) {
+        let h = text.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return accents[abs(h) % accents.count]
+    }
+
+    private func timeText(_ t: Double) -> String {
+        guard t.isFinite && t > 0 else { return "0:00" }
+        let s = Int(t)
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    private var progressRatio: Double {
+        guard store.duration > 0 else { return 0 }
+        return min(max(store.currentTime / store.duration, 0), 1)
+    }
+
+    var body: some View {
+        let song = store.currentSong
+        let colors = accent(for: song?.title ?? "ZCH")
+
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 0.05, green: 0.07, blue: 0.13),
+                         colors.1.opacity(0.30),
+                         Color(red: 0.04, green: 0.04, blue: 0.09)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 28) {
+                HStack(spacing: 24) {
+                    TVButton { store.showingNowPlaying = false } label: {
+                        Label("返回曲库", systemImage: "chevron.left")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 20)
+                            .frame(height: 52)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("正在播放")
+                            .font(.title3.weight(.bold))
+                        Text(store.message)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(store.isConnected ? Color.green : Color.orange)
+                            .frame(width: 10, height: 10)
+                        Text(store.isConnected ? "曲库已连接" : "离线")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                HStack(alignment: .center, spacing: 60) {
+                    ZStack {
+                        VinylDisc(title: song?.title ?? "ZCH", colors: colors, spin: spin)
+                            .frame(width: 500, height: 500)
+                        // 唱臂（不随唱片旋转）
+                        VStack(spacing: 0) {
+                            Circle()
+                                .fill(Color(red: 0.55, green: 0.57, blue: 0.62))
+                                .frame(width: 28, height: 28)
+                            Rectangle()
+                                .fill(Color(red: 0.62, green: 0.64, blue: 0.69))
+                                .frame(width: 8, height: 190)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.white.opacity(0.85))
+                                .frame(width: 24, height: 12)
+                        }
+                        .rotationEffect(.degrees(-32))
+                        .offset(x: 200, y: -125)
+                        .shadow(radius: 6)
+                    }
+                    .frame(width: 540, height: 540)
+
+                    VStack(alignment: .leading, spacing: 26) {
+                        if let s = song {
+                            Text(s.groupLabel.uppercased())
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 14).padding(.vertical, 6)
+                                .background(Color.black.opacity(0.35))
+                                .clipShape(Capsule())
+                            Text(s.title)
+                                .font(.system(size: 44, weight: .bold))
+                                .foregroundColor(.white)
+                                .lineLimit(3)
+                            Text("第 \(store.currentIndex + 1) / \(store.songs.count) 首")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        } else {
+                            Text("ZCH MUSIC")
+                                .font(.system(size: 44, weight: .bold))
+                                .foregroundColor(.white)
+                        }
+
+                        VStack(spacing: 10) {
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.white.opacity(0.16))
+                                    Capsule().fill(colors.0)
+                                        .frame(width: geo.size.width * progressRatio)
+                                }
+                            }
+                            .frame(height: 10)
+                            HStack {
+                                Text(timeText(store.currentTime)).font(.caption).monospacedDigit()
+                                Spacer()
+                                Text(timeText(store.duration)).font(.caption).monospacedDigit()
+                            }
+                            .foregroundColor(.secondary)
+                        }
+
+                        HStack(spacing: 28) {
+                            TVButton { store.skip(-15) } label: {
+                                Image(systemName: "gobackward.15")
+                                    .font(.title2).frame(width: 78, height: 72)
+                            }
+                            TVButton { store.previous() } label: {
+                                Image(systemName: "backward.fill")
+                                    .font(.title2).frame(width: 78, height: 72)
+                            }
+                            TVButton { store.toggle() } label: {
+                                Image(systemName: store.isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 34, weight: .bold))
+                                    .frame(width: 110, height: 72)
+                            }
+                            TVButton { store.next() } label: {
+                                Image(systemName: "forward.fill")
+                                    .font(.title2).frame(width: 78, height: 72)
+                            }
+                            TVButton { store.skip(15) } label: {
+                                Image(systemName: "goforward.15")
+                                    .font(.title2).frame(width: 78, height: 72)
+                            }
+                        }
+
+                        HStack(spacing: 24) {
+                            TVButton { store.shuffle.toggle() } label: {
+                                Label("随机", systemImage: "shuffle")
+                                    .font(.caption)
+                                    .foregroundColor(store.shuffle ? colors.0 : .secondary)
+                                    .frame(maxWidth: .infinity, minHeight: 56)
+                            }
+                            TVButton { store.repeatAll.toggle() } label: {
+                                Label("循环", systemImage: "repeat")
+                                    .font(.caption)
+                                    .foregroundColor(store.repeatAll ? colors.0 : .secondary)
+                                    .frame(maxWidth: .infinity, minHeight: 56)
+                            }
+                            TVButton { store.cycleVolume() } label: {
+                                Label("音量 \(store.volumeLabel)", systemImage: "speaker.wave.2")
+                                    .font(.caption).foregroundColor(.primary)
+                                    .frame(maxWidth: .infinity, minHeight: 56)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                Spacer(minLength: 0)
+                Text("遥控器播放/暂停键可控制播放 · 音量建议先从低档开始")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+            .padding(44)
+        }
+        .onAppear { spin.isPlaying = store.isPlaying }
+        .onChange(of: store.isPlaying) { _, playing in spin.isPlaying = playing }
+        .onDisappear { spin.isPlaying = false }
+    }
+}
