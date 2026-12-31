@@ -1,0 +1,34 @@
+name: Build tvOS ZCHMusic IPA
+on:
+  push:
+    branches: [main]
+    paths:
+      - "TVOSMusic/**"
+      - ".github/workflows/build-tvos.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build
+        working-directory: TVOSMusic
+        run: |
+          xcodegen generate
+          xcodebuild -project ZCHMusic.xcodeproj -scheme ZCHMusic -configuration Release -sdk appletvos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" ONLY_ACTIVE_ARCH=NO build
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-appletvos/ZCHMusic.app out/Payload/
+          cd out && zip -qry ZCHMusic-unsigned.ipa Payload
+      - name: Publish to dist-tvos
+        working-directory: TVOSMusic/out
+        run: |
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b dist-tvos
+          git add ZCHMusic-unsigned.ipa
+          git commit -q -m "build tvos ipa"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" dist-tvos:dist-tvos
