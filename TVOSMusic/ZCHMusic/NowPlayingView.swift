@@ -131,16 +131,17 @@ struct NowPlayingView: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
+            .focusable(false)
 
-            VStack(spacing: 28) {
-                HStack(spacing: 24) {
+            VStack(spacing: 36) {
+                HStack(spacing: 36) {
                     TVButton { store.showingNowPlaying = false } label: {
                         Label("返回曲库", systemImage: "chevron.left")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 20)
-                            .frame(height: 52)
+                            .font(.body.weight(.semibold))
+                            .padding(.horizontal, 26)
+                            .frame(height: 64)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("正在播放")
                             .font(.title3.weight(.bold))
                         Text(store.message)
@@ -148,8 +149,10 @@ struct NowPlayingView: View {
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                     }
-                    Spacer()
-                    HStack(spacing: 8) {
+                    .focusable(false)
+                    Spacer(minLength: 24)
+                        .focusable(false)
+                    HStack(spacing: 10) {
                         Circle()
                             .fill(store.isConnected ? Color.green : Color.orange)
                             .frame(width: 10, height: 10)
@@ -157,9 +160,10 @@ struct NowPlayingView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
+                    .focusable(false)
                 }
 
-                HStack(alignment: .center, spacing: 60) {
+                HStack(alignment: .center, spacing: 72) {
                     ZStack {
                         VinylDisc(title: song?.title ?? "ZCH", colors: colors, spin: spin)
                             .frame(width: 500, height: 500)
@@ -181,7 +185,7 @@ struct NowPlayingView: View {
                     }
                     .frame(width: 540, height: 540)
 
-                    VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 32) {
                         if let s = song {
                             Text(s.groupLabel.uppercased())
                                 .font(.caption.weight(.bold))
@@ -218,47 +222,47 @@ struct NowPlayingView: View {
                             .foregroundColor(.secondary)
                         }
 
-                        HStack(spacing: 28) {
+                        HStack(spacing: 36) {
                             TVButton { store.skip(-15) } label: {
                                 Image(systemName: "gobackward.15")
-                                    .font(.title2).frame(width: 78, height: 72)
+                                    .font(.title2).frame(width: 82, height: 76)
                             }
                             TVButton { store.previous() } label: {
                                 Image(systemName: "backward.fill")
-                                    .font(.title2).frame(width: 78, height: 72)
+                                    .font(.title2).frame(width: 82, height: 76)
                             }
                             TVButton { store.toggle() } label: {
                                 Image(systemName: store.isPlaying ? "pause.fill" : "play.fill")
                                     .font(.system(size: 34, weight: .bold))
-                                    .frame(width: 110, height: 72)
+                                    .frame(width: 114, height: 76)
                             }
                             TVButton { store.next() } label: {
                                 Image(systemName: "forward.fill")
-                                    .font(.title2).frame(width: 78, height: 72)
+                                    .font(.title2).frame(width: 82, height: 76)
                             }
                             TVButton { store.skip(15) } label: {
                                 Image(systemName: "goforward.15")
-                                    .font(.title2).frame(width: 78, height: 72)
+                                    .font(.title2).frame(width: 82, height: 76)
                             }
                         }
 
-                        HStack(spacing: 24) {
+                        HStack(spacing: 32) {
                             TVButton { store.shuffle.toggle() } label: {
                                 Label("随机", systemImage: "shuffle")
-                                    .font(.caption)
+                                    .font(.body)
                                     .foregroundColor(store.shuffle ? colors.0 : .secondary)
-                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                    .frame(maxWidth: .infinity, minHeight: 64)
                             }
                             TVButton { store.repeatAll.toggle() } label: {
                                 Label("循环", systemImage: "repeat")
-                                    .font(.caption)
+                                    .font(.body)
                                     .foregroundColor(store.repeatAll ? colors.0 : .secondary)
-                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                    .frame(maxWidth: .infinity, minHeight: 64)
                             }
                             TVButton { store.cycleVolume() } label: {
                                 Label("音量 \(store.volumeLabel)", systemImage: "speaker.wave.2")
-                                    .font(.caption).foregroundColor(.primary)
-                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                    .font(.body).foregroundColor(.primary)
+                                    .frame(maxWidth: .infinity, minHeight: 64)
                             }
                         }
                     }
@@ -266,11 +270,12 @@ struct NowPlayingView: View {
                 }
 
                 Spacer(minLength: 0)
+                    .focusable(false)
                 Text("遥控器播放/暂停键可控制播放 · 音量建议先从低档开始")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
-            .padding(44)
+            .padding(52)
         }
         .onAppear { spin.isPlaying = store.isPlaying }
         .onReceive(store.$isPlaying) { playing in spin.isPlaying = playing }
