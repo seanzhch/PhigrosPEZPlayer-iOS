@@ -276,7 +276,6 @@ struct NowPlayingView: View {
             }
             .padding(52)
         }
-        .onExitCommand { store.showingNowPlaying = false }
         .onAppear { spin.isPlaying = store.isPlaying }
         .onReceive(store.$isPlaying) { playing in spin.isPlaying = playing }
         .onDisappear { spin.isPlaying = false }

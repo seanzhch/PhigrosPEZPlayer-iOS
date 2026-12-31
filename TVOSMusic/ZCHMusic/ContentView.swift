@@ -1,8 +1,7 @@
 import SwiftUI
 import Foundation
 
-/// tvOS 焦点按钮：不做缩放、不外扩阴影，焦点高亮全部收在按钮边界内，
-/// 并用 contentShape + focusable 保证遥控器一定能命中整个矩形区域。
+/// tvOS 焦点按钮：不做缩放、不外扩阴影，焦点高亮全部收在按钮边界内。
 struct TVButton<Content: View>: View {
     @Environment(\.isFocused) private var focused
     let action: () -> Void
@@ -84,6 +83,8 @@ private struct SongRow: View {
 
 struct ContentView: View {
     @EnvironmentObject var store: PlayerStore
+    @FocusState private var focusedGroup: Song.Group?
+    @State private var anchorSongID: String?
 
     var body: some View {
         ZStack {
@@ -96,28 +97,48 @@ struct ContentView: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
 
+            // 曲库常驻不销毁，返回时保留滚动位置；仅在播放界面显示时禁用焦点
+            library
+                .opacity(store.showingNowPlaying ? 0 : 1)
+                .disabled(store.showingNowPlaying)
+                .allowsHitTesting(!store.showingNowPlaying)
+
             if store.showingNowPlaying {
                 NowPlayingView()
                     .environmentObject(store)
-            } else {
-                library
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .trailing).combined(with: .opacity),
+                        removal: .move(edge: .trailing).combined(with: .opacity)
+                    ))
             }
         }
+        .animation(.easeInOut(duration: 0.35), value: store.showingNowPlaying)
+        .onExitCommand { handleMenuKey() }
         .sheet(isPresented: $store.showingSettings) { settings }
     }
 
+    private func handleMenuKey() {
+        if store.showingNowPlaying {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                store.showingNowPlaying = false
+            }
+        } else {
+            backToCategories()
+        }
+    }
+
     private var library: some View {
-        VStack(alignment: .leading, spacing: 34) {
+        VStack(alignment: .leading, spacing: 28) {
             topBar
             categoryBar
             songList
         }
         .padding(.horizontal, 64)
-        .padding(.vertical, 44)
+        .padding(.vertical, 40)
     }
 
     private var topBar: some View {
-        HStack(spacing: 32) {
+        HStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 16) {
                     Circle()
@@ -130,35 +151,36 @@ struct ContentView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
-                Text("\(store.songs.count) 首歌曲 · 点按直接进入播放界面，遥控器返回键回到曲库")
+                Text("\(store.songs.count) 首歌曲 · 点按直接进入播放界面，返回键回到分类选择")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
-
-            Spacer(minLength: 40)
-
-            TVButton { store.refreshCatalog() } label: {
-                Label("刷新曲库", systemImage: "arrow.clockwise")
-                    .font(.body.weight(.semibold))
-                    .padding(.horizontal, 28)
-                    .frame(height: 64)
-            }
-
-            TVButton { store.showingSettings = true } label: {
-                Label("设置", systemImage: "gear")
-                    .font(.body.weight(.semibold))
-                    .padding(.horizontal, 28)
-                    .frame(height: 64)
-            }
+            Spacer(minLength: 20)
+            Text(store.isConnected ? "曲库已连接" : "离线")
+                .font(.caption)
+                .foregroundColor(.secondary)
         }
     }
 
+    /// 分类与「刷新曲库 / 设置」放在同一条水平焦点链上，遥控器左右/上下都能到达
     private var categoryBar: some View {
-        HStack(spacing: 26) {
+        HStack(spacing: 22) {
             ForEach(Song.Group.allCases) { g in
                 categoryButton(g)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 16)
+            TVButton { store.refreshCatalog() } label: {
+                Label("刷新曲库", systemImage: "arrow.clockwise")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 22)
+                    .frame(height: 58)
+            }
+            TVButton { store.showingSettings = true } label: {
+                Label("设置", systemImage: "gear")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 22)
+                    .frame(height: 58)
+            }
         }
     }
 
@@ -172,33 +194,50 @@ struct ContentView: View {
                 .padding(.horizontal, 26)
                 .frame(height: 58)
         }
+        .focused($focusedGroup, equals: g)
     }
 
     private var songList: some View {
-        ScrollView {
-            LazyVStack(spacing: 26) {
-                ForEach(Array(store.filteredSongs.enumerated()), id: \.element.id) { idx, song in
-                    SongRow(
-                        index: idx + 1,
-                        song: song,
-                        isCurrent: song.id == store.currentSong?.id,
-                        isPlaying: store.isPlaying
-                    ) {
-                        select(song)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 26) {
+                    ForEach(Array(store.filteredSongs.enumerated()), id: \.element.id) { idx, song in
+                        SongRow(
+                            index: idx + 1,
+                            song: song,
+                            isCurrent: song.id == store.currentSong?.id,
+                            isPlaying: store.isPlaying
+                        ) {
+                            select(song)
+                        }
                     }
                 }
+                .padding(.top, 4)
+                .padding(.bottom, 60)
             }
-            .padding(.top, 4)
-            .padding(.bottom, 60)
+            .focusSection()
+            .onChange(of: store.showingNowPlaying) { showing in
+                if !showing, let id = anchorSongID {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
         }
+    }
+
+    private func backToCategories() {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            store.filter = .all
+        }
+        focusedGroup = .all
     }
 
     private func select(_ song: Song) {
         guard let realIndex = store.songs.firstIndex(where: { $0.id == song.id }) else { return }
-        if song.id == store.currentSong?.id && store.isPlaying {
-            store.showingNowPlaying = true
-        } else {
+        anchorSongID = song.id
+        if !(song.id == store.currentSong?.id && store.isPlaying) {
             store.play(index: realIndex)
+        }
+        withAnimation(.easeInOut(duration: 0.35)) {
             store.showingNowPlaying = true
         }
     }
@@ -243,6 +282,10 @@ struct ContentView: View {
         .frame(width: 980, height: 600)
         .background(Color(red: 0.08, green: 0.10, blue: 0.16))
         .clipShape(RoundedRectangle(cornerRadius: 28))
-        .onExitCommand { store.showingSettings = false }
+        .onExitCommand {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                store.showingSettings = false
+            }
+        }
     }
 }
