@@ -15,6 +15,7 @@ final class PlayerStore: ObservableObject {
     @Published var isConnected = false
     @Published var message = "正在连接曲库…"
     @Published var showingSettings = false
+    @Published var showingNowPlaying = false
     @Published var baseURL: String {
         didSet {
             let trimmed = Self.cleanBase(baseURL)
