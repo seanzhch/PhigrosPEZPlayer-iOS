@@ -300,7 +300,6 @@ final class BrowserStore: ObservableObject {
 
     static func decodeHTML(_ data: Data) -> String {
         if let s = String(data: data, encoding: .utf8) { return s }
-        if let s = String(data: data, encoding: .gb18030) { return s }
         return String(data: data, encoding: .isoLatin1) ?? ""
     }
 }

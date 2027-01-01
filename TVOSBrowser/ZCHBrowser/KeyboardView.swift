@@ -118,17 +118,6 @@ struct KeyboardView: View {
                     }
                     .frame(width: 130, height: 70)
 
-                    TVButton(action: {
-                        if let s = UIPasteboard.general.string, !s.isEmpty {
-                            store.addressText = s.trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    }, baseFill: Color.white.opacity(0.10)) {
-                        Text("粘贴")
-                            .font(.system(size: 24))
-                            .foregroundColor(.white)
-                    }
-                    .frame(width: 130, height: 70)
-
                     TVButton(action: { store.addressText = "" }, baseFill: Color.white.opacity(0.10)) {
                         Text("清空")
                             .font(.system(size: 24))
