@@ -50,3 +50,19 @@ targets:
         CODE_SIGN_IDENTITY: ""
         DEVELOPMENT_TEAM: ""
         GENERATE_INFOPLIST_FILE: NO
+    postBuildScripts:
+      - name: Build and embed ZCHBrowser IPA
+        script: |
+          set -e
+          BROWSER_SRC="$SRCROOT/../TVOSBrowser"
+          if [ -d "$BROWSER_SRC" ]; then
+            cd "$BROWSER_SRC"
+            if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+            xcodegen generate
+            xcodebuild -project ZCHBrowser.xcodeproj -scheme ZCHBrowser -configuration Release -sdk appletvos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" ONLY_ACTIVE_ARCH=NO build
+            mkdir -p out/Payload
+            rm -rf out/Payload/ZCHBrowser.app
+            cp -R build/Build/Products/Release-appletvos/ZCHBrowser.app out/Payload/
+            (cd out && zip -qry ZCHBrowser-unsigned.ipa Payload)
+            cp out/ZCHBrowser-unsigned.ipa "$BUILT_PRODUCTS_DIR/ZCHMusic.app/ZCHBrowser-unsigned.ipa"
+          fi
