@@ -1,0 +1,46 @@
+name: ZCHBrowser
+options:
+  bundleIdPrefix: com.zch
+  deploymentTarget:
+    tvOS: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+schemes:
+  ZCHBrowser:
+    build:
+      targets:
+        ZCHBrowser: all
+targets:
+  ZCHBrowser:
+    type: application
+    platform: tvOS
+    sources:
+      - path: ZCHBrowser
+    info:
+      path: ZCHBrowser/Info.plist
+      properties:
+        CFBundleDisplayName: ZCH Browser
+        CFBundleName: ZCHBrowser
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities:
+          - arm64
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: 用于浏览局域网网页与本地音乐服务。
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zch.ZCHBrowser
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "3"
+        TVOS_DEPLOYMENT_TARGET: "16.0"
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: NO

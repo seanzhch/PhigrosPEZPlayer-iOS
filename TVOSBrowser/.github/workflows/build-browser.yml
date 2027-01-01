@@ -1,0 +1,84 @@
+name: Build unsigned tvOS ZCHBrowser IPA
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "TVOSBrowser/**"
+      - ".github/workflows/build-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-tvos-browser:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk appletvos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: TVOSBrowser
+        run: xcodegen generate
+
+      - name: Build (no code signing)
+        working-directory: TVOSBrowser
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ZCHBrowser.xcodeproj \
+            -scheme ZCHBrowser \
+            -configuration Release \
+            -sdk appletvos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: Package unsigned .ipa
+        working-directory: TVOSBrowser
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-appletvos/ZCHBrowser.app"
+          test -d "$APP"
+          find "$APP" -maxdepth 2 -type f | head -30
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ZCHBrowser-unsigned.ipa Payload
+          ls -lh ZCHBrowser-unsigned.ipa
+
+      - name: Publish ipa to dist-browser branch
+        working-directory: TVOSBrowser
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dist-browser
+          cp out/ZCHBrowser-unsigned.ipa /tmp/dist-browser/
+          cd /tmp/dist-browser
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b dist-browser
+          git add ZCHBrowser-unsigned.ipa
+          git commit -q -m "build: unsigned tvos browser ipa $(date -u +%Y%m%d-%H%M%S)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" dist-browser:dist-browser
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZCHBrowser-tvOS-unsigned-ipa
+          path: TVOSBrowser/out/ZCHBrowser-unsigned.ipa
+          retention-days: 14
