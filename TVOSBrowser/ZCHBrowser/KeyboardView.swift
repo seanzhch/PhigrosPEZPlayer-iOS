@@ -2,6 +2,7 @@ import SwiftUI
 
 struct KeyboardView: View {
     @ObservedObject var store: BrowserStore
+    let title: String
     let onDone: () -> Void
     let onCancel: () -> Void
 
@@ -31,7 +32,7 @@ struct KeyboardView: View {
     var body: some View {
         VStack(spacing: 22) {
             HStack(spacing: 24) {
-                Text("输入网址或搜索")
+                Text(title)
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundColor(.white.opacity(0.92))
 
