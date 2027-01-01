@@ -94,6 +94,69 @@ struct VinylDisc: View {
     }
 }
 
+/// tvOS 可拖动进度条：聚焦后左右键/触摸板左右滑动调整播放进度
+private struct SeekBar: View {
+    @EnvironmentObject var store: PlayerStore
+    @Environment(\.isFocused) private var focused
+    let accent: Color
+
+    private var total: Double { store.duration > 0 ? store.duration : 1 }
+    private var ratio: Double {
+        guard store.duration > 0 else { return 0 }
+        return min(max(store.currentTime / store.duration, 0), 1)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(width: w, height: 12)
+                Capsule()
+                    .fill(accent)
+                    .frame(width: w * ratio, height: 12)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: focused ? 26 : 18, height: focused ? 26 : 18)
+                    .shadow(radius: 4)
+                    .position(x: w * ratio, y: 28)
+            }
+            .frame(width: w, height: 56)
+            .contentShape(Rectangle())
+            .focusable(true)
+            .onMoveCommand { direction in
+                switch direction {
+                case .left:
+                    store.seek(to: store.currentTime - 5)
+                case .right:
+                    store.seek(to: store.currentTime + 5)
+                default:
+                    break
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let r = min(max(value.location.x / w, 0), 1)
+                        store.seek(to: r * total)
+                    }
+            )
+        }
+        .frame(height: 56)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(focused ? Color.white.opacity(0.18) : Color.white.opacity(0.06))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(focused ? Color.white : Color.white.opacity(0.12),
+                        lineWidth: focused ? 3 : 1)
+                .padding(focused ? 2 : 0)
+        )
+    }
+}
+
 struct NowPlayingView: View {
     @EnvironmentObject var store: PlayerStore
     @StateObject private var spin = DiscSpin()
@@ -112,11 +175,6 @@ struct NowPlayingView: View {
         guard t.isFinite && t > 0 else { return "0:00" }
         let s = Int(t)
         return String(format: "%d:%02d", s / 60, s % 60)
-    }
-
-    private var progressRatio: Double {
-        guard store.duration > 0 else { return 0 }
-        return min(max(store.currentTime / store.duration, 0), 1)
     }
 
     var body: some View {
@@ -202,23 +260,19 @@ struct NowPlayingView: View {
                         }
 
                         VStack(spacing: 10) {
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.white.opacity(0.16))
-                                    Capsule().fill(colors.0)
-                                        .frame(width: geo.size.width * progressRatio)
-                                }
-                            }
-                            .frame(height: 10)
                             HStack {
                                 Text(timeText(store.currentTime)).font(.caption).monospacedDigit()
                                 Spacer()
                                 Text(timeText(store.duration)).font(.caption).monospacedDigit()
                             }
                             .foregroundColor(.secondary)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+
+                            SeekBar(accent: colors.0)
+                                .environmentObject(store)
+                                .frame(height: 56)
                         }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
 
                         HStack(spacing: 36) {
                             TVButton { store.skip(-15) } label: {
@@ -268,7 +322,7 @@ struct NowPlayingView: View {
                 }
 
                 Spacer(minLength: 0)
-                Text("遥控器返回键回到曲库 · 播放/暂停键可控制播放 · 音量建议先从低档开始")
+                Text("遥控器返回键回到曲库 · 进度条聚焦后左右键/触摸板滑动可调整进度 · 音量建议先从低档开始")
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .allowsHitTesting(false)
