@@ -1,6 +1,5 @@
 import SwiftUI
 import Foundation
-import UIKit
 
 /// 以约 30°/秒（12 秒一圈）驱动唱片旋转；暂停时停在当前角度，恢复后继续。
 final class DiscSpin: ObservableObject {
@@ -95,72 +94,57 @@ struct VinylDisc: View {
     }
 }
 
-/// tvOS 原生 UISlider 包装：Siri Remote 触摸板左右滑动、左右键均可连续拖动进度
-private struct TVSlider: UIViewRepresentable {
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let accent: UIColor
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject {
-        var parent: TVSlider
-        init(_ p: TVSlider) {
-            parent = p
-            super.init()
-        }
-        @objc func changed(_ slider: UISlider) {
-            parent.value = Double(slider.value)
-        }
-    }
-
-    func makeUIView(context: Context) -> UISlider {
-        let s = UISlider()
-        s.minimumValue = Float(range.lowerBound)
-        s.maximumValue = Float(range.upperBound)
-        s.minimumTrackTintColor = accent
-        s.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.18)
-        s.thumbTintColor = .white
-        s.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
-        return s
-    }
-
-    func updateUIView(_ uiView: UISlider, context: Context) {
-        uiView.minimumValue = Float(range.lowerBound)
-        uiView.maximumValue = Float(range.upperBound)
-        uiView.minimumTrackTintColor = accent
-        let clamped = min(max(value, range.lowerBound), range.upperBound)
-        // 拖动中避免播放定时器把滑块拉回旧位置
-        if abs(Double(uiView.value) - clamped) > 0.25 {
-            uiView.setValue(Float(clamped), animated: false)
-        }
-    }
-}
-
+/// tvOS 自定义可拖动进度条：聚焦后用左右方向键或 Siri Remote 触摸板左右滑动调整进度
 private struct SeekBar: View {
     @EnvironmentObject var store: PlayerStore
-    let accent: UIColor
+    @Environment(\.isFocused) private var focused
+    let accent: Color
 
-    private var total: Double { store.duration > 0 ? store.duration : 1 }
+    private var ratio: Double {
+        guard store.duration > 0 else { return 0 }
+        return min(max(store.currentTime / store.duration, 0), 1)
+    }
 
     var body: some View {
-        TVSlider(
-            value: Binding(
-                get: { store.duration > 0 ? min(max(store.currentTime, 0), store.duration) : 0 },
-                set: { store.seek(to: $0) }
-            ),
-            range: 0...total,
-            accent: accent
-        )
-        .frame(height: 60)
-        .padding(.horizontal, 18)
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(width: w, height: 12)
+                Capsule()
+                    .fill(accent)
+                    .frame(width: w * ratio, height: 12)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: focused ? 26 : 18, height: focused ? 26 : 18)
+                    .shadow(radius: 4)
+                    .position(x: w * ratio, y: 28)
+            }
+            .frame(width: w, height: 56)
+            .contentShape(Rectangle())
+            .focusable(true)
+            .onMoveCommand { direction in
+                switch direction {
+                case .left:
+                    store.seek(to: store.currentTime - 5)
+                case .right:
+                    store.seek(to: store.currentTime + 5)
+                default:
+                    break
+                }
+            }
+        }
+        .frame(height: 56)
         .background(
             RoundedRectangle(cornerRadius: 18)
-                .fill(Color.white.opacity(0.06))
+                .fill(focused ? Color.white.opacity(0.18) : Color.white.opacity(0.06))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18)
-                .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                .stroke(focused ? Color.white : Color.white.opacity(0.12),
+                        lineWidth: focused ? 3 : 1)
+                .padding(focused ? 2 : 0)
         )
     }
 }
@@ -173,19 +157,10 @@ struct NowPlayingView: View {
         (.cyan, .indigo), (.pink, .purple), (.orange, .red),
         (.mint, .teal), (.blue, .indigo), (.yellow, .orange)
     ]
-    private let uiAccents: [UIColor] = [
-        .systemCyan, .systemPink, .systemOrange,
-        .systemMint, .systemBlue, .systemYellow
-    ]
 
     private func accent(for text: String) -> (Color, Color) {
         let h = text.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return accents[abs(h) % accents.count]
-    }
-
-    private func uiAccent(for text: String) -> UIColor {
-        let h = text.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-        return uiAccents[abs(h) % uiAccents.count]
     }
 
     private func timeText(_ t: Double) -> String {
@@ -286,9 +261,9 @@ struct NowPlayingView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
 
-                            SeekBar(accent: uiAccent(for: song?.title ?? "ZCH"))
+                            SeekBar(accent: colors.0)
                                 .environmentObject(store)
-                                .frame(height: 60)
+                                .frame(height: 56)
                         }
 
                         HStack(spacing: 36) {
