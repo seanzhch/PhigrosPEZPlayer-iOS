@@ -106,13 +106,19 @@ struct ContentView: View {
                     DocumentView(store: store)
                         .opacity(showStartPage ? 0 : 1)
                         .allowsHitTesting(!showStartPage)
+                        .disabled(showStartPage)
 
                     StartPageView(store: store, onOpen: openAddress, onMessage: flash, onSettings: { showSettings = true })
                         .opacity(showStartPage ? 1 : 0)
                         .allowsHitTesting(showStartPage)
+                        .disabled(!showStartPage)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .disabled(showSettings || showKeyboard || (store.loadError != nil && !showStartPage))
             }
+            // Block the entire underlying focus chain whenever an overlay is active.
+            .disabled(showSettings || showKeyboard)
+            .allowsHitTesting(!(showSettings || showKeyboard))
 
             if let err = store.loadError, !showStartPage {
                 ErrorOverlay(
@@ -120,6 +126,8 @@ struct ContentView: View {
                     onRetry: { store.reload() },
                     onHome: { withAnimation(.easeInOut(duration: 0.25)) { showStartPage = true } }
                 )
+                .focusSection()
+                .zIndex(1)
             }
 
             if showSettings {
@@ -128,6 +136,10 @@ struct ContentView: View {
                              onMessage: flash,
                              onClose: { showSettings = false })
                     .transition(.opacity)
+                    .disabled(showKeyboard)
+                    .allowsHitTesting(!showKeyboard)
+                    .focusSection()
+                    .zIndex(2)
             }
 
             if showKeyboard {
@@ -138,6 +150,8 @@ struct ContentView: View {
                     onCancel: { showKeyboard = false }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                .focusSection()
+                .zIndex(3)
             }
 
             if let t = toast {
@@ -341,6 +355,7 @@ private struct SettingsView: View {
     let onProxyAddress: () -> Void
     let onMessage: (String) -> Void
     let onClose: () -> Void
+    @FocusState private var firstItemFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
@@ -366,6 +381,7 @@ private struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(width: 420, height: 92)
+                .focused($firstItemFocused)
 
                 TVButton(action: { store.setProxy(!store.useProxy); onMessage(store.useProxy ? "已开启解析代理" : "已切换为直连解析") },
                          baseFill: Color.white.opacity(0.10)) {
@@ -405,6 +421,7 @@ private struct SettingsView: View {
         .padding(56)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.opacity(0.96).ignoresSafeArea())
+        .onAppear { firstItemFocused = true }
         .onExitCommand { onClose() }
     }
 }
